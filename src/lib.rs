@@ -75,9 +75,7 @@ struct RedisCacheInner {
 fn install_crypto_provider() {
     static INSTALL: std::sync::Once = std::sync::Once::new();
     INSTALL.call_once(|| {
-        // Deprecated only for its lack of post-quantum key exchange; ring is the enabled provider.
-        #[allow(deprecated)]
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     });
 }
 
@@ -753,6 +751,16 @@ declare_plugin! {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn installed_provider_prefers_hybrid_post_quantum_key_exchange() {
+        install_crypto_provider();
+        let provider = rustls::crypto::CryptoProvider::get_default().expect("provider installed");
+        assert_eq!(
+            provider.kx_groups.first().map(|g| g.name()),
+            Some(rustls::NamedGroup::X25519MLKEM768),
+        );
+    }
 
     /// A factory that points at a guaranteed-unreachable host so
     /// the unit suite doesn't depend on (or interfere with) any
